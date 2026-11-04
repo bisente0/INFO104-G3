@@ -41,20 +41,38 @@ export default function Resultados() {
         {libros.map((libro) => (
           <article className={`beveled-box ${styles.libro}`}
             key={libro.book_key}>
-            <div>
+              {libro.book_key && (
+                <img
+                  src={`https://covers.openlibrary.org/b/OLID/${libro.book_key}-L.jpg`}
+                  alt={`Portada de ${libro.book_name}`}
+                  className={styles.libroCover}
+                />
+              )}
+            <div className={styles.libroInfo}>
               <h2>{libro.book_name}</h2>
               <p>Autor: {libro.book_author}</p>
               <p>
                 Primera publicación:{" "}
                 {libro.book_first_publish ?? "Desconocida"}
               </p>
+              <p>
+                KEY: {libro.book_key}
+              </p>
             </div>
 
+          <div className={styles.botones}>
             <button
               type="button"
               className={`beveled-button ${styles.botonAnadir}`}>
               AÑADIR 📚
             </button>
+
+            <button
+              type="button"
+              className={`beveled-button ${styles.botonAnadir}`}>
+                RESEÑAR 🤔
+            </button>
+            </div>
           </article>
         ))}
       </section>
