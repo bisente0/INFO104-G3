@@ -28,3 +28,15 @@
     font-family: var(--font-body);
     font-weight: bold;
 }
+.sesion {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.usuario {
+    color: var(--color-highlight);
+    font-family: var(--font-mono);
+    font-weight: bold;
+}

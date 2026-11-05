@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180" viewBox="0 0 120 180">
+  <rect width="120" height="180" fill="#e2d6af" stroke="#000" stroke-width="4"/>
+  <rect x="14" y="14" width="92" height="152" fill="none" stroke="#791626" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="60" y="84" font-family="Comic Sans MS, cursive" font-size="34" text-anchor="middle">📚</text>
+  <text x="60" y="118" font-family="Comic Sans MS, cursive" font-size="11" text-anchor="middle" fill="#250c06">SIN PORTADA</text>
+</svg>

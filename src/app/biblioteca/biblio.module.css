@@ -116,3 +116,116 @@
   border-right: 2px solid var(--border-light);
   border-bottom: 2px solid var(--border-light);
 }
+
+.aviso {
+  text-align: center;
+  color: black;
+}
+
+/* bloque con su propio scroll: la lista baja por dentro y el título
+   y el botón de arriba quedan siempre a la vista */
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;   /* al llegar al final no empieza a bajar la página */
+  padding: 10px;
+  background: #b8a77a;
+  border-top: 2px solid var(--border-dark);
+  border-left: 2px solid var(--border-dark);
+  border-right: 2px solid var(--border-light);
+  border-bottom: 2px solid var(--border-light);
+  scrollbar-width: auto;
+  scrollbar-color: #791626 #e2d6af;
+}
+
+/* barra de scroll estilo retro (Chrome, Edge, Safari) */
+.lista::-webkit-scrollbar {
+  width: 16px;
+}
+
+.lista::-webkit-scrollbar-track {
+  background: #e2d6af;
+  border-left: 2px solid var(--border-dark);
+}
+
+.lista::-webkit-scrollbar-thumb {
+  background: #CEC2B0;
+  border-top: 2px solid var(--border-light);
+  border-left: 2px solid var(--border-light);
+  border-right: 2px solid var(--border-dark);
+  border-bottom: 2px solid var(--border-dark);
+}
+
+.contador {
+  margin: 16px 0 0;
+  font-weight: bold;
+  color: #250c06;
+}
+
+.libro {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: black;
+}
+
+.portada {
+  width: 80px;
+  flex-shrink: 0;
+}
+
+.info h2 {
+  font-size: 1.1rem;
+  margin: 0 0 4px;
+}
+
+.info p {
+  margin: 0 0 6px;
+}
+
+.fecha {
+  font-size: 0.85rem;
+  color: #4a3a2a;
+}
+
+.resena {
+  margin: 6px 0 10px;
+  padding: 6px 10px;
+  background: #f3ead0;
+  border-left: 4px solid #791626;
+}
+
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mensaje {
+  font-weight: bold;
+  color: #1d5c12;
+}
+
+.formResena {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.formResena textarea {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  padding: 8px;
+  border: 2px solid black;
+  resize: vertical;
+}
+
+.formResena button {
+  align-self: flex-start;
+}

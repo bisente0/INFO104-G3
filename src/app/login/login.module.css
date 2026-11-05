@@ -1,0 +1,54 @@
+.main {
+  max-width: 420px;
+  margin: 40px auto;
+  padding: 16px;
+  font-family: var(--font-mono);
+}
+
+.card {
+  background-color: #e2d6af;
+  text-align: center;
+}
+
+.titulo {
+  margin-top: 0;
+  font-size: 22px;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.formulario label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: bold;
+}
+
+.formulario input {
+  padding: 8px;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  border: 2px solid black;
+}
+
+.error {
+  color: #a00000;
+  font-weight: bold;
+  margin: 0;
+}
+
+.cambiar {
+  margin-top: 16px;
+  background: none;
+  border: none;
+  color: var(--color-link);
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+}

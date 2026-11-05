@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "accesos": "node scripts/ver-accesos.mjs"
   },
   "dependencies": {
     "embla-carousel": "^8.6.0",

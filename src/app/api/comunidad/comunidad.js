@@ -1,80 +1,54 @@
-import fs from "node:fs";
-import path from "node:path";
+/*
+    Datos de la comunidad para el inicio, ahora sacados de la base de datos
+    (antes salían de public/post_test.json).
 
-const RUTA_ARCHIVO = path.join(process.cwd(), "public/post_test.json");
+    - Publicaciones recientes = las últimas reseñas de todos los usuarios.
+    - Ranking = libros con más lectores distintos, contando a cualquiera que
+      lo haya AÑADIDO a su biblioteca o lo haya RESEÑADO (sin contar doble
+      si hizo las dos cosas).
 
-function leerArchivo() {
-    const CONTENIDO = fs.readFileSync(RUTA_ARCHIVO, "utf-8");
-    return JSON.parse(CONTENIDO); // convierter a array
-}
+    Solo para código de servidor.
+*/
+import db from "@/lib/db";
 
-function escribirArchivo(posts) {
-    fs.writeFileSync(RUTA_ARCHIVO, JSON.stringify(posts, null, 2), "utf-8");
-}
-
-function fechaHoy() {
-    const HOY = new Date();
-    const DIA = String(HOY.getDate()).padStart(2, "1");
-    const MES = String(HOY.getMonth()).padStart(2, "1");
-    const ANO = String(HOY.getFullYear());
-    return `${DIA}-${MES}-${ANO}`;
-}
-
-export function obtenerPosts() {
-    return leerArchivo();
-}
-
-export function agregarPost(datos) {
-    const POSTS = leerArchivo();
-
-    const NUEVO_POST = {
-        user : datos.user,
-        date : fechaHoy() + 1,
-        msg : datos.msg,
-        book_isbn13 : datos.book_isbn13,
-        book_name : datos.book_name,
-        book_author : datos.book_author,
-        book_year : datos.book_year,
-        book_category : datos.book_category,
-        book_language : datos.book_language,
-        book_publisher : datos.book_publisher
-    }
-
-    POSTS.push(NUEVO_POST);
-    escribirArchivo(POSTS);
-
-    return NUEVO_POST;
+export function obtenerPosts(cantidad = 10) {
+    return db.prepare(`
+        SELECT u.username AS user,
+               r.book_key, r.book_name, r.book_author,
+               r.texto AS msg, r.puntuacion,
+               r.actualizado_en AS date
+        FROM resenas r JOIN usuarios u ON u.id = r.usuario_id
+        ORDER BY r.actualizado_en DESC
+        LIMIT ?
+    `).all(cantidad);
 }
 
 // sistema ranking
 export function obtenerTopLibros(cantidad = 3) {
-    const conteo = {};
+    const filas = db.prepare(`
+        WITH actividad AS (
+            SELECT usuario_id, book_key FROM biblioteca
+            UNION                        -- UNION (sin ALL) elimina duplicados usuario+libro
+            SELECT usuario_id, book_key FROM resenas
+        ),
+        nombres AS (
+            SELECT book_key, book_name, book_author FROM biblioteca
+            UNION ALL
+            SELECT book_key, book_name, book_author FROM resenas
+        )
+        SELECT a.book_key,
+               (SELECT book_name   FROM nombres n WHERE n.book_key = a.book_key LIMIT 1) AS book_name,
+               (SELECT book_author FROM nombres n WHERE n.book_key = a.book_key LIMIT 1) AS book_author,
+               COUNT(*) AS total,
+               (SELECT COUNT(*) FROM biblioteca b WHERE b.book_key = a.book_key) AS guardados,
+               (SELECT COUNT(*) FROM resenas r WHERE r.book_key = a.book_key)    AS resenas,
+               (SELECT ROUND(AVG(puntuacion), 1) FROM resenas r WHERE r.book_key = a.book_key) AS promedio,
+               GROUP_CONCAT(u.username) AS lectores
+        FROM actividad a JOIN usuarios u ON u.id = a.usuario_id
+        GROUP BY a.book_key
+        ORDER BY total DESC, resenas DESC, book_name
+        LIMIT ?
+    `).all(cantidad);
 
-    for (const post of obtenerPosts()) {
-        const clave = post.book_isbn13;
-
-    if (!conteo[clave]) {
-        conteo[clave] = {
-        book_isbn13: clave,
-        book_name: post.book_name,
-        book_author: post.book_author,
-        total: 0,
-        lectores: [],
-    };
-    }
-
-    conteo[clave].total++;
-
-    if (!conteo[clave].lectores.includes(post.user)) {
-        conteo[clave].lectores.push(post.user);
-        }
-    }
-
-    return Object.values(conteo)
-    .sort((a, b) => b.total - a.total)
-    .slice(0, cantidad);
-    }
-
-
-
-
+    return filas.map((f) => ({ ...f, lectores: f.lectores ? f.lectores.split(",") : [] }));
+}
