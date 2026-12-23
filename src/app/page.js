@@ -72,7 +72,7 @@ export default function Home() {
 
 
       <footer className={`beveled-box ${styles.footer}`}>
-        <p> PROTOTIPO DE APLICACIÓN. ÚLTIMA UPDATE (22/10/2026) </p>
+        <p> PROTOTIPO DE APLICACIÓN. ÚLTIMA UPDATE (21/12/2026) </p>
       </footer>
 
       </main>

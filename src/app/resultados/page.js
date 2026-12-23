@@ -36,7 +36,19 @@ function ContenidoResultados() {
   const [textoResena, setTextoResena] = useState("");
   const [puntuacion, setPuntuacion] = useState(5);
   const inputRef = useRef(null);                    // la barra de búsqueda
+  const [listas, setListas] = useState([]);
+  const [eligiendoLista, setEligiendoLista] = useState(null); 
+  const [listaSeleccionada, setListaSeleccionada] = useState("");
 
+  useEffect(() => {
+    fetch("/api/listas")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        setListas(data);
+        if (data.length > 0) setListaSeleccionada(String(data[0].id));
+      })
+      .catch(() => console.error("No se pudieron cargar las listas"));
+  }, []);
   // cada vez que cambia ?q= en la URL se piden los libros (sin recargar la página)
   useEffect(() => {
     if (!q) return;
@@ -97,18 +109,31 @@ function ContenidoResultados() {
     };
   }
 
-  async function anadir(libro) {
+  function abrirSelectorLista(libro) {
+    setResenando(null);
+    setEligiendoLista(eligiendoLista === libro.book_key ? null : libro.book_key);
+    if (listas.length > 0 && !listaSeleccionada) {
+      setListaSeleccionada(String(listas[0].id));
+    }
+  }
+
+  async function anadirALista(e, libro) {
+    e.preventDefault();
     const res = await fetch("/api/biblioteca", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(datosLibro(libro)),
-    });
+      body: JSON.stringify({
+        ...datosLibro(libro), 
+        lista_id: listaSeleccionada ? Number(listaSeleccionada) : null,
+    }),
+  });
     if (res.status === 401) return irALogin(router);
     const data = await res.json();
     avisar(libro.book_key, res.ok ? `✔ ${data.mensaje}` : `⚠ ${data.error}`);
   }
 
   function abrirResena(libro) {
+    setEligiendoLista(null);
     setResenando(resenando === libro.book_key ? null : libro.book_key);
     setTextoResena("");
     setPuntuacion(5);
@@ -189,6 +214,37 @@ function ContenidoResultados() {
                 <p className={styles.mensaje}>{mensajes[libro.book_key]}</p>
               )}
 
+              {eligiendoLista === libro.book_key && (
+                <form className={styles.formResena} onSubmit={(e) => anadirALista(e, libro)}>
+                  <label>
+                    ¿En qué lista lo guardas?{" "}
+                    <select
+                      value={listaSeleccionada}
+                      onChange={(e) => setListaSeleccionada(e.target.value)}
+                    >
+                      {listas.length === 0 && <option value="">Sin lista (general)</option>}
+                      {listas.map((lista) => (
+                        <option key={lista.id} value={lista.id}>
+                          📁 {lista.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+                    <button type="submit" className="beveled-button">
+                      GUARDAR
+                    </button>
+                    <button
+                      type="button"
+                      className="beveled-button"
+                      onClick={() => setEligiendoLista(null)}
+                    >
+                      CANCELAR
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {resenando === libro.book_key && (
                 <form className={styles.formResena} onSubmit={(e) => guardarResena(e, libro)}>
                   <textarea
@@ -215,9 +271,9 @@ function ContenidoResultados() {
           <div className={styles.botones}>
             <button
               type="button"
-              onClick={() => anadir(libro)}
+              onClick={() => abrirSelectorLista(libro)}
               className={`beveled-button ${styles.botonAnadir}`}>
-              AÑADIR 📚
+              {eligiendoLista === libro.book_key ? "CANCELAR" : "AÑADIR 📚"}
             </button>
 
             <button

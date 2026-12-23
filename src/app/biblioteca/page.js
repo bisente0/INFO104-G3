@@ -11,29 +11,74 @@ function mostrarFecha(iso) {
 }
 
 export default function Biblioteca(){
-   const [biblioteca, setBiblioteca] = useState([]);
-   const [estado, setEstado] = useState("cargando"); // "cargando" | "sin-sesion" | "listo" | "error"
+  const [biblioteca, setBiblioteca] = useState([]);
+  const [estado, setEstado] = useState("cargando"); // "cargando" | "sin-sesion" | "listo" | "error"
+  const [resenando, setResenando] = useState(null); // book_key del formulario abierto
+  const [textoResena, setTextoResena] = useState("");
+  const [puntuacion, setPuntuacion] = useState(5);
+  const [mensajes, setMensajes] = useState({});     // { [book_key]: "texto" }
+  const [listas, setListas] = useState([]);
+  const [mostrarInputLista, setMostrarInputLista] = useState(false);
+  const [nombreLista, setNombreLista] = useState("");
 
-   const [resenando, setResenando] = useState(null); // book_key del formulario abierto
-   const [textoResena, setTextoResena] = useState("");
-   const [puntuacion, setPuntuacion] = useState(5);
-   const [mensajes, setMensajes] = useState({});     // { [book_key]: "texto" }
+  useEffect(() => {
+    fetch("/api/biblioteca")
+      .then(async (res) => {
+        if (res.status === 401) return setEstado("sin-sesion");
+        if (!res.ok) throw new Error();
+        setBiblioteca(await res.json());
+        setEstado("listo");
+      })
+      .catch(() => setEstado("error"));
 
-   useEffect(() => {
-     fetch("/api/biblioteca")
-       .then(async (res) => {
-         if (res.status === 401) return setEstado("sin-sesion");
-         if (!res.ok) throw new Error();
-         setBiblioteca(await res.json());
-         setEstado("listo");
-       })
-       .catch(() => setEstado("error"));
-   }, []);
+    // Cargar las listas desde SQLite
+    fetch("/api/listas")
+      .then(async (res) => {
+        if (!res.ok) return;
+        setListas(await res.json());
+      })
+      .catch(() => console.error("No se pudieron cargar las listas"));
+  }, []);
 
-   async function quitar(bookKey) {
-     await fetch(`/api/biblioteca?book_key=${encodeURIComponent(bookKey)}`, { method: "DELETE" });
-     setBiblioteca((prev) => prev.filter((libro) => libro.book_key !== bookKey));
-   }
+  async function crearLista(e) {
+    e.preventDefault();
+    const limpio = nombreLista.trim();
+    if (!limpio) return;
+
+    const res = await fetch("/api/listas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre: limpio }),
+    });
+
+    if (res.status === 401) return setEstado("sin-sesion");
+
+    if (res.ok) {
+      const nuevaLista = await res.json(); // { id, nombre, creada_en }
+      setListas((prev) => [nuevaLista, ...prev]);
+      setNombreLista("");
+      setMostrarInputLista(false);
+    }
+  }
+
+  async function quitar(bookKey) {
+    await fetch(`/api/biblioteca?book_key=${encodeURIComponent(bookKey)}`, { method: "DELETE" });
+    setBiblioteca((prev) => prev.filter((libro) => libro.book_key !== bookKey));
+  }
+
+  async function moverALista(bookKey, valor) {
+  const listaId = valor ? Number(valor) : null;
+  const res = await fetch("/api/biblioteca", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ book_key: bookKey, lista_id: listaId }),
+  });
+  if (!res.ok) return alert("No se pudo cambiar la lista");
+
+  setBiblioteca((prev) =>
+    prev.map((l) => (l.book_key === bookKey ? { ...l, lista_id: listaId } : l))
+  );
+}
 
    // abre el formulario; si ya había reseña, la carga para editarla
    function abrirResena(libro) {
@@ -94,6 +139,48 @@ export default function Biblioteca(){
             </Link>
         </section>
 
+        <section className={`${styles.botonAñadirLista}`}>
+            {!mostrarInputLista ? (
+              <button
+                type="button"
+                onClick={() => setMostrarInputLista(true)}
+                className={`beveled-button ${styles.botonAñadirLista}`}>
+                CREAR LISTA 📚
+                </button>
+              ) : (
+                <form onSubmit={crearLista} className={styles.agregaLista}>
+                  <input
+                    type="text"
+                    value={nombreLista}
+                    onChange={(e) => setNombreLista(e.target.value)}
+                    placeholder="Nombre de la lista..."
+                    autoFocus
+                  />
+                <div className={styles.botonesLista}>
+                  <button type="submit" className="beveled-button">
+                    GUARDAR
+                  </button>
+                  <button type="button" className="beveled-button" onClick={() => setMostrarInputLista(false)}>
+                    CANCELAR
+                  </button>
+                  </div>
+                </form>
+              )}
+
+              {listas.length > 0 && (
+                <div className={styles.contenedorListas}>
+                  {listas.map((lista) => (
+                    <Link
+                      key={lista.id}
+                      href={`/listas?id=${lista.id}&nombre=${encodeURIComponent(lista.nombre)}`}
+                      className={`beveled-button ${styles.botonListaCreada}`}>
+                      📁 {lista.nombre}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+
         {biblioteca.length === 0 && <p>Todavía no tienes libros. ¡Busca uno y añádelo!</p>}
         {biblioteca.length > 0 && (
           <p className={styles.contador}>
@@ -151,6 +238,17 @@ export default function Biblioteca(){
                 )}
 
                 <div className={styles.acciones}>
+                  <select
+                    className="beveled-button"
+                    value={libro.lista_id ?? ""}
+                    onChange={(e) => moverALista(libro.book_key, e.target.value)}
+                  >
+                    <option value="">Sin lista</option>
+                    {listas.map((lista) => (
+                      <option key={lista.id} value={lista.id}>📁 {lista.nombre}</option>
+                    ))}
+                  </select>
+                  
                   <button type="button" className="beveled-button" onClick={() => abrirResena(libro)}>
                     {resenando === libro.book_key ? "CANCELAR" : libro.resena ? "EDITAR RESEÑA ✏️" : "RESEÑAR 🤔"}
                   </button>

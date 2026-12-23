@@ -17,6 +17,7 @@ const CARPETA = path.join(process.cwd(), "data");
 const RUTA_DB = path.join(CARPETA, "superpagina.db");
 
 const ESQUEMA = `
+
 CREATE TABLE IF NOT EXISTS usuarios (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -24,6 +25,28 @@ CREATE TABLE IF NOT EXISTS usuarios (
     salt          TEXT NOT NULL,
     creado_en     TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS listas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER NOT NULL,
+    nombre TEXT NOT NULL,
+    creada_en TEXT NOT NULL,
+    UNIQUE(usuario_id, nombre)
+);
+
+CREATE TABLE IF NOT EXISTS biblioteca (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id         INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    lista_id           INTEGER REFERENCES listas(id) ON DELETE SET NULL,
+    book_key           TEXT NOT NULL,
+    book_name          TEXT NOT NULL,
+    book_author        TEXT,
+    book_first_publish INTEGER,
+    agregado_en        TEXT NOT NULL,
+    UNIQUE (usuario_id, book_key)
+);
+
+
 
 CREATE TABLE IF NOT EXISTS sesiones (
     token       TEXT PRIMARY KEY,
@@ -41,17 +64,6 @@ CREATE TABLE IF NOT EXISTS accesos (
     ip          TEXT,
     user_agent  TEXT,
     fecha       TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS biblioteca (
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    usuario_id         INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-    book_key           TEXT NOT NULL,
-    book_name          TEXT NOT NULL,
-    book_author        TEXT,
-    book_first_publish INTEGER,
-    agregado_en        TEXT NOT NULL,
-    UNIQUE (usuario_id, book_key)
 );
 
 -- una reseña por usuario y libro (si reseña de nuevo, se actualiza)
@@ -86,6 +98,13 @@ function abrir() {
     const db = new DatabaseSync(RUTA_DB);
     db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     db.exec(ESQUEMA);
+    try {
+    db.exec("ALTER TABLE biblioteca ADD COLUMN lista_id INTEGER;");
+    } catch (err) {
+    if (!String(err.message).includes("duplicate column name")) {
+        console.error("Error agregando lista_id:", err.message);
+    }
+}
     return db;
 }
 

@@ -102,5 +102,5 @@ link-thing:visited { color: var(--color-link-visited)}
   display: inline-block;
   white-space: nowrap;
   color: white;
-  animation: desplazar 8s linear infinite;
+  animation: desplazar 15s linear infinite;
 }
