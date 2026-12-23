@@ -12,9 +12,10 @@ function mostrarFecha(iso) {
   return new Date(iso).toLocaleDateString("es-CL", { timeZone: "America/Santiago" });
 }
 
-export default function Home() {
-  const ranking = obtenerTopLibros(3);
-  const publicaciones = obtenerPosts().map((p) => ({ ...p, fecha: mostrarFecha(p.date) }));
+export default async function Home() {
+  const posts = await obtenerPosts();
+  const ranking = await obtenerTopLibros(3);
+  const publicaciones = posts.map((p) => ({ ...p, fecha: mostrarFecha(p.date) }));
 
   return (
     <>
@@ -72,7 +73,7 @@ export default function Home() {
 
 
       <footer className={`beveled-box ${styles.footer}`}>
-        <p> PROTOTIPO DE APLICACIÓN. ÚLTIMA UPDATE (22/10/2026) </p>
+        <p> PROTOTIPO DE APLICACIÓN. ÚLTIMA UPDATE (22/12/2026) </p>
       </footer>
 
       </main>

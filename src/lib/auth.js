@@ -2,17 +2,13 @@
     Autenticación: contraseñas con hash (scrypt + salt) y sesión con una
     cookie httpOnly que guarda un token aleatorio. El token se busca en la
     tabla `sesiones` para saber quién es el usuario.
-
-    Solo para código de servidor.
 */
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
-import db, { fechaServidor } from "./db";
+import { consultar, una, fechaServidor } from "./db";
 
 const COOKIE = "sesion";
 const DURACION_DIAS = 7;
-
-// ---------- contraseñas ----------
 
 export function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
     const hash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -24,7 +20,6 @@ export function passwordCorrecta(password, hashGuardado, salt) {
     return crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(hashGuardado, "hex"));
 }
 
-// ---------- usuarios ----------
 
 export function validarCredenciales(username, password) {
     if (typeof username !== "string" || !/^[a-zA-Z0-9_.-]{3,20}$/.test(username)) {
@@ -36,16 +31,23 @@ export function validarCredenciales(username, password) {
     return null;
 }
 
-export function buscarUsuario(username) {
-    return db.prepare("SELECT * FROM usuarios WHERE username = ?").get(username);
+
+export async function buscarUsuario(username) {
+    return await una("SELECT * FROM usuarios WHERE lower(username) = lower($1)", [username]);
 }
 
-export function crearUsuario(username, password) {
+// Devuelve { id, username }, o null si ese usuario ya existe.
+// ON CONFLICT DO NOTHING hace que dos registros simultáneos con el mismo
+// nombre no provoquen un errorr: uno gana y el otro recibe null
+export async function crearUsuario(username, password) {
     const { hash, salt } = hashPassword(password);
-    const resultado = db
-        .prepare("INSERT INTO usuarios (username, password_hash, salt, creado_en) VALUES (?, ?, ?, ?)")
-        .run(username, hash, salt, fechaServidor());
-    return { id: Number(resultado.lastInsertRowid), username };
+    return await una(
+        `INSERT INTO usuarios (username, password_hash, salt, creado_en)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT DO NOTHING
+         RETURNING id, username`,
+        [username, hash, salt, fechaServidor()]
+    );
 }
 
 // ---------- sesiones ----------
@@ -55,8 +57,10 @@ export async function iniciarSesion(usuarioId) {
     const ahora = new Date();
     const expira = new Date(ahora.getTime() + DURACION_DIAS * 24 * 60 * 60 * 1000);
 
-    db.prepare("INSERT INTO sesiones (token, usuario_id, creado_en, expira_en) VALUES (?, ?, ?, ?)")
-        .run(token, usuarioId, ahora.toISOString(), expira.toISOString());
+    await consultar(
+        "INSERT INTO sesiones (token, usuario_id, creado_en, expira_en) VALUES ($1, $2, $3, $4)",
+        [token, usuarioId, ahora.toISOString(), expira.toISOString()]
+    );
 
     // `secure` solo si la página se pidió por HTTPS: si no, el navegador
     // descarta la cookie al entrar por IP con http:// (ej. http://192.168.1.10:3000)
@@ -76,7 +80,7 @@ export async function iniciarSesion(usuarioId) {
 export async function cerrarSesion() {
     const jar = await cookies();
     const token = jar.get(COOKIE)?.value;
-    if (token) db.prepare("DELETE FROM sesiones WHERE token = ?").run(token);
+    if (token) await consultar("DELETE FROM sesiones WHERE token = $1", [token]);
     jar.delete(COOKIE);
 }
 
@@ -86,16 +90,19 @@ export async function obtenerUsuarioActual() {
     const token = jar.get(COOKIE)?.value;
     if (!token) return null;
 
-    const fila = db.prepare(`
-        SELECT u.id, u.username
-        FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
-        WHERE s.token = ? AND s.expira_en > ?
-    `).get(token, fechaServidor());
+    // las fechas son texto ISO: las convertimos a timestamptz para comparar
+    // por fecha real y no por orden alfabético
+    const fila = await una(
+        `SELECT u.id, u.username
+         FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
+         WHERE s.token = $1 AND s.expira_en::timestamptz > $2::timestamptz`,
+        [token, fechaServidor()]
+    );
 
     return fila ? { id: fila.id, username: fila.username } : null;
 }
 
-// ---------- log de accesos ----------
+// log de accesos
 
 export async function registrarAcceso(usuarioId, tipo, ruta = null) {
     const h = await headers();
@@ -103,8 +110,10 @@ export async function registrarAcceso(usuarioId, tipo, ruta = null) {
     const userAgent = h.get("user-agent")?.slice(0, 300) ?? null;
     const fecha = fechaServidor();
 
-    db.prepare("INSERT INTO accesos (usuario_id, tipo, ruta, ip, user_agent, fecha) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(usuarioId, tipo, ruta, ip, userAgent, fecha);
+    await consultar(
+        "INSERT INTO accesos (usuario_id, tipo, ruta, ip, user_agent, fecha) VALUES ($1, $2, $3, $4, $5, $6)",
+        [usuarioId, tipo, ruta, ip, userAgent, fecha]
+    );
 
     return fecha;
 }

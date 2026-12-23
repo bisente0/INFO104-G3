@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { validarCredenciales, buscarUsuario, crearUsuario, iniciarSesion, registrarAcceso } from "@/lib/auth";
+import { validarCredenciales, crearUsuario, iniciarSesion, registrarAcceso } from "@/lib/auth";
 
 // POST /api/auth/registro  { username, password }
 export async function POST(request) {
@@ -8,11 +8,12 @@ export async function POST(request) {
     const error = validarCredenciales(username, password);
     if (error) return NextResponse.json({ error }, { status: 400 });
 
-    if (buscarUsuario(username)) {
+
+    const usuario = await crearUsuario(username, password);
+    if (!usuario) {
         return NextResponse.json({ error: "Ese nombre de usuario ya existe" }, { status: 409 });
     }
 
-    const usuario = crearUsuario(username, password);
     await iniciarSesion(usuario.id);
     await registrarAcceso(usuario.id, "registro");
 

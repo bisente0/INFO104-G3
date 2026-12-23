@@ -9,8 +9,7 @@ import styles from "./bar.module.css";
 const enlaces = [
     { texto : "INICIO", href : "/" },
     { texto : "BÚSQUEDA", href : "/busqueda" },
-    { texto : "MI BIBLIOTECA", href : "/biblioteca" },
-    { texto : "LOGROS", href : "/logros" }
+    { texto : "MI BIBLIOTECA", href : "/biblioteca" }
 ]
 
 // evita registrar dos veces la misma visita (React en modo dev ejecuta los efectos 2 veces)

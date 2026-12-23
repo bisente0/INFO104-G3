@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "accesos": "node scripts/ver-accesos.mjs"
+    "accesos": "node --env-file=.env.local scripts/ver-accesos.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "embla-carousel": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "next": "16.3.3",

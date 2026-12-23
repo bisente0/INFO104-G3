@@ -7,9 +7,11 @@
     Como la tabla usa book_key como clave, si 100 usuarios guardan el mismo
     libro, la imagen se descarga y se guarda una sola vez.
 
+    Versión para Neon/PostgreSQL: leerPortada ahora es async.
+
     Solo para código de servidor.
 */
-import db, { fechaServidor } from "./db";
+import { consultar, una, fechaServidor } from "./db";
 
 // se puede cambiar con una variable de entorno (útil para pruebas)
 const BASE_COVERS = process.env.OPENLIBRARY_COVERS_URL ?? "https://covers.openlibrary.org";
@@ -23,8 +25,8 @@ export function bookKeyValida(bookKey) {
     return typeof bookKey === "string" && /^OL\d+[MW]$/.test(bookKey);
 }
 
-export function leerPortada(bookKey) {
-    return db.prepare("SELECT * FROM portadas WHERE book_key = ?").get(bookKey) ?? null;
+export async function leerPortada(bookKey) {
+    return una("SELECT * FROM portadas WHERE book_key = $1", [bookKey]);
 }
 
 function haySinPortadaReciente(fila) {
@@ -39,10 +41,12 @@ async function descargarDeOpenLibrary(bookKey) {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 
     if (res.status === 404) {
-        db.prepare(`
-            INSERT INTO portadas (book_key, estado, descargado_en) VALUES (?, 'no_existe', ?)
-            ON CONFLICT (book_key) DO UPDATE SET estado = 'no_existe', imagen = NULL, descargado_en = excluded.descargado_en
-        `).run(bookKey, fechaServidor());
+        await consultar(
+            `INSERT INTO portadas (book_key, estado, descargado_en) VALUES ($1, 'no_existe', $2)
+             ON CONFLICT (book_key) DO UPDATE SET
+                 estado = 'no_existe', imagen = NULL, descargado_en = EXCLUDED.descargado_en`,
+            [bookKey, fechaServidor()]
+        );
         return leerPortada(bookKey);
     }
 
@@ -56,18 +60,23 @@ async function descargarDeOpenLibrary(bookKey) {
         throw new Error(`Tamaño de carátula no válido: ${imagen.length} bytes`);
     }
 
-    db.prepare(`
-        INSERT INTO portadas (book_key, estado, imagen, content_type, bytes, descargado_en)
-        VALUES (?, 'ok', ?, ?, ?, ?)
-        ON CONFLICT (book_key) DO UPDATE SET
-            estado = 'ok', imagen = excluded.imagen, content_type = excluded.content_type,
-            bytes = excluded.bytes, descargado_en = excluded.descargado_en
-    `).run(bookKey, imagen, tipo, imagen.length, fechaServidor());
+    // `imagen` (un Buffer) se guarda en la columna BYTEA
+    await consultar(
+        `INSERT INTO portadas (book_key, estado, imagen, content_type, bytes, descargado_en)
+         VALUES ($1, 'ok', $2, $3, $4, $5)
+         ON CONFLICT (book_key) DO UPDATE SET
+             estado = 'ok', imagen = EXCLUDED.imagen, content_type = EXCLUDED.content_type,
+             bytes = EXCLUDED.bytes, descargado_en = EXCLUDED.descargado_en`,
+        [bookKey, imagen, tipo, imagen.length, fechaServidor()]
+    );
 
     return leerPortada(bookKey);
 }
 
-// si dos usuarios guardan el mismo libro al mismo tiempo, se hace una sola descarga
+// Evita descargas repetidas SOLO dentro de una misma instancia del servidor.
+// En Vercel pueden existir varias instancias a la vez, así que dos usuarios
+// podrían descargar el mismo libro a la vez; no pasa nada malo, porque el
+// INSERT ... ON CONFLICT deja una sola fila por libro.
 const descargasEnCurso = new Map();
 
 /*
@@ -78,7 +87,7 @@ const descargasEnCurso = new Map();
 export async function asegurarPortada(bookKey) {
     if (!bookKeyValida(bookKey)) return null;
 
-    const guardada = leerPortada(bookKey);
+    const guardada = await leerPortada(bookKey);
     if (guardada?.estado === "ok" || haySinPortadaReciente(guardada)) return guardada;
 
     if (!descargasEnCurso.has(bookKey)) {

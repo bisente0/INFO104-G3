@@ -1,6 +1,5 @@
 /*
-    Log de accesos SOLO PARA DEVS. Lee la base directo desde el disco del
-    servidor, así que no existe ninguna ruta web que lo exponga.
+    dependiente de cadena de conexión!!
 
     Uso:
       npm run accesos                         -> últimos 50 accesos
@@ -9,14 +8,11 @@
       npm run accesos -- --limite 200         -> cambiar cuántos se muestran
       npm run accesos -- --resumen            -> totales por usuario
 */
-import { DatabaseSync } from "node:sqlite";
-import fs from "node:fs";
-import path from "node:path";
+import { neon } from "@neondatabase/serverless";
 import { parseArgs } from "node:util";
 
-const RUTA_DB = path.join(process.cwd(), "data", "superpagina.db");
-if (!fs.existsSync(RUTA_DB)) {
-    console.error("No existe data/superpagina.db todavía. Corre la app (npm run dev) al menos una vez.");
+if (!process.env.DATABASE_URL) {
+    console.error("Falta DATABASE_URL. Revisa que esté en .env.local y que package.json use --env-file=.env.local");
     process.exit(1);
 }
 
@@ -29,34 +25,45 @@ const { values } = parseArgs({
     },
 });
 
-const db = new DatabaseSync(RUTA_DB, { readOnly: true });
+const sql = neon(process.env.DATABASE_URL);
 
 // las fechas se guardan en UTC; aquí se muestran en hora de Chile
-const hora = (iso) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago" });
+const hora = (fecha) => new Date(fecha).toLocaleString("es-CL", { timeZone: "America/Santiago" });
 
 if (values.resumen) {
-    const filas = db.prepare(`
+
+    const filas = await sql.query(`
         SELECT COALESCE(u.username, '(anónimo)') AS usuario,
-               COUNT(*) AS total,
-               SUM(a.tipo = 'login') AS logins,
-               SUM(a.tipo = 'visita') AS visitas,
-               MAX(a.fecha) AS ultimo
+               COUNT(*)::int AS total,
+               COUNT(*) FILTER (WHERE a.tipo = 'login')::int AS logins,
+               COUNT(*) FILTER (WHERE a.tipo = 'visita')::int AS visitas,
+               MAX(a.fecha::timestamptz) AS ultimo
         FROM accesos a LEFT JOIN usuarios u ON u.id = a.usuario_id
-        GROUP BY a.usuario_id ORDER BY ultimo DESC
-    `).all();
+        GROUP BY a.usuario_id, u.username
+        ORDER BY ultimo DESC
+    `);
     console.table(filas.map((f) => ({ ...f, ultimo: hora(f.ultimo) })));
 } else {
     const filtros = [];
     const params = [];
-    if (values.usuario) { filtros.push("u.username = ? COLLATE NOCASE"); params.push(values.usuario); }
-    if (values.tipo) { filtros.push("a.tipo = ?"); params.push(values.tipo); }
+    // cada filtro agrega su valor a `params` y usa su número ($1, $2, ...)
+    if (values.usuario) {
+        params.push(values.usuario);
+        filtros.push(`lower(u.username) = lower($${params.length})`);
+    }
+    if (values.tipo) {
+        params.push(values.tipo);
+        filtros.push(`a.tipo = $${params.length}`);
+    }
+    params.push(Number(values.limite) || 50);
 
-    const filas = db.prepare(`
-        SELECT a.fecha, COALESCE(u.username, '(anónimo)') AS usuario, a.tipo, a.ruta, a.ip
-        FROM accesos a LEFT JOIN usuarios u ON u.id = a.usuario_id
-        ${filtros.length ? "WHERE " + filtros.join(" AND ") : ""}
-        ORDER BY a.fecha DESC LIMIT ?
-    `).all(...params, Number(values.limite) || 50);
+    const filas = await sql.query(
+        `SELECT a.fecha, COALESCE(u.username, '(anónimo)') AS usuario, a.tipo, a.ruta, a.ip
+         FROM accesos a LEFT JOIN usuarios u ON u.id = a.usuario_id
+         ${filtros.length ? "WHERE " + filtros.join(" AND ") : ""}
+         ORDER BY a.fecha::timestamptz DESC LIMIT $${params.length}`,
+        params
+    );
 
     console.table(filas.map((f) => ({ ...f, fecha: hora(f.fecha) })));
 }

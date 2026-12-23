@@ -5,7 +5,7 @@ import { buscarUsuario, passwordCorrecta, iniciarSesion, registrarAcceso } from 
 export async function POST(request) {
     const { username, password } = await request.json().catch(() => ({}));
 
-    const usuario = typeof username === "string" ? buscarUsuario(username) : null;
+    const usuario = typeof username === "string" ? await buscarUsuario(username) : null;
     if (!usuario || typeof password !== "string" || !passwordCorrecta(password, usuario.password_hash, usuario.salt)) {
         return NextResponse.json({ error: "Usuario o contraseña incorrectos" }, { status: 401 });
     }

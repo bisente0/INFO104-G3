@@ -2,10 +2,13 @@
 
 ## Base de datos (usuarios, accesos, biblioteca y reseñas)
 
-- Usa **SQLite** con el módulo `node:sqlite` que trae Node, así que no hay que instalar nada. Requiere **Node 22.13 o superior** (`node -v`).
-- El archivo se crea solo en `data/superpagina.db` la primera vez que corres `npm run dev`. Está en `.gitignore`, así que cada uno tiene su propia base local.
-- Si quieres empezar de cero, borra la carpeta `data/`.
+- Se usa Neon (PostgreSQL), para instalar driver `npm install @neondatabase/serverless`, esto nos permite
+comunicar con Neon a través de **HTTP** sin depender de un disco, por lo que lo hace ideal en un entorno
+como Vercel.
+- La comunicación gira alrededor de `src/lib/db.js`, un módulo cuyo propósito es ejecutarse en el servidor.
+- Las operaciones usan async y await, porque las consultas devuelven promesas
 - Todas las fechas las pone el servidor, en UTC (ISO 8601).
+- La estructura se ejecuta una **única** vez y vive en `db/schema.sql`.
 
 | Ruta | Método | Qué hace |
 |---|---|---|
