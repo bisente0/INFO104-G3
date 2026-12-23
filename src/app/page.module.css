@@ -99,36 +99,6 @@
   margin-top: 150px;
 }
 
-.slider {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: scroll;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  color: black;
-
-  scrollbar-width: thin;
-  scrollbar-color: rgba(147, 69, 111, 0.5) transparent;
-}
-
-.sliderContenido {
-  display: flex;
-}
-
-.post {
-  min-width: 100%;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  scroll-snap-align: start;
-  padding: 0 10px;
-}
-
-.portada {
-  width: 120px;
-  height: 180px;
-  object-fit: cover;
-}
-
 @property --angle {
   syntax: "<angle>";
   initial-value: 0deg;

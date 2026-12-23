@@ -1,7 +1,7 @@
 import styles from "./page.module.css";
 import Bar from "./components/bar";
 import Link from "next/link";
-import Portada from "./components/portada";
+import SliderResenas from "./components/SliderResenas";
 import { obtenerPosts, obtenerTopLibros } from "./api/comunidad/comunidad";
 
 
@@ -14,7 +14,7 @@ function mostrarFecha(iso) {
 
 export default function Home() {
   const ranking = obtenerTopLibros(3);
-  const lectores = obtenerPosts();
+  const publicaciones = obtenerPosts().map((p) => ({ ...p, fecha: mostrarFecha(p.date) }));
 
   return (
     <>
@@ -40,23 +40,7 @@ export default function Home() {
           <h2 className={styles.tituloSeccion}>
             PUBLICACIONES RECIENTES 
           </h2>
-          <div className={styles.slider}>
-            <div className={styles.sliderContenido}>
-            {lectores.length === 0 && <p>Nadie ha reseñado todavía. ¡Sé el primero!</p>}
-            {lectores.map((lector) => (
-            <div className={styles.post} key={`${lector.user}-${lector.book_key}`}>
-
-              <h3>{lector.user}</h3>
-              <strong>{lector.book_name}</strong>
-              <p>{"★".repeat(lector.puntuacion ?? 0)} · {mostrarFecha(lector.date)}</p>
-              <p>{lector.msg}</p>
-
-              <Portada bookKey={lector.book_key} titulo={lector.book_name} className={styles.portada} />
-
-              </div>
-              ))}
-          </div>
-          </div>
+          <SliderResenas posts={publicaciones} />
         </section>
       </div>
 
