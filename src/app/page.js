@@ -17,6 +17,7 @@ export default async function Home() {
   const ranking = await obtenerTopLibros(3);
   const publicaciones = posts.map((p) => ({ ...p, fecha: mostrarFecha(p.date) }));
 
+
   return (
     <>
       <Bar />
